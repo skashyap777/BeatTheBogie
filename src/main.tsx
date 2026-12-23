@@ -14,7 +14,15 @@ import { isPublicFeedFresh, type PublicPosition } from './public-feed.ts'
 import './styles.css'
 
 const CrossingMap = lazy(() => import('./crossing-map.tsx'))
-const isDemo = new URLSearchParams(window.location.search).get('demo') === '1'
+const pageParams = new URLSearchParams(window.location.search)
+const isDemo = pageParams.get('demo') === '1'
+const initialGate = pageParams.get('gate') || 'LC-7'
+
+function modeUrl(demo: boolean, gate: string) {
+  const params = new URLSearchParams({ gate })
+  if (demo) params.set('demo', '1')
+  return '?' + params.toString()
+}
 
 type Modal = 'about' | 'detour' | 'report'
 const initialTime = Date.now()
@@ -143,12 +151,12 @@ function CrossingCard({ gate, prediction, now, demo, onStep, onDetour }: {
   const subtext = conflict ? 'A commuter report differs from the train estimate.'
     : status === 'hurry' && minutes ? 'May close in ~' + minutes + ' min'
     : status === 'wait' && minutes ? 'May clear in ~' + minutes + ' min'
-    : status === 'unknown' ? 'There is insufficient data for a prediction.'
+    : status === 'unknown' ? 'Waiting for crossing data.'
     : report ? 'Recent observation from a commuter'
     : status === 'go' ? 'No nearby monitored train is predicted to close this gate.'
     : status === 'hurry' ? 'A monitored train is approaching.'
     : 'A monitored train may be passing this crossing.'
-  return <section className={'panel crossing-card ' + status} aria-label="Selected crossing">
+  return <section className={'panel crossing-card ' + status} id="selected-crossing" aria-label="Selected crossing">
     <Barrier />
     <div className="crossing-top">
       <div><span className="crossing-id">{gate.id}</span><h2>{gate.locality}</h2></div>
@@ -158,6 +166,7 @@ function CrossingCard({ gate, prediction, now, demo, onStep, onDetour }: {
       </div>
     </div>
     <div className="crossing-state">
+      {demo && <span className="simulation-tag">Simulation</span>}
       <span className="state-caption"><i className="dot" />{statusCopy}</span>
       <p className="status-word">{status === 'unknown' ? 'Unknown' : status.toUpperCase()}</p>
       <p className="status-description">{subtext}</p>
@@ -171,7 +180,7 @@ function CrossingCard({ gate, prediction, now, demo, onStep, onDetour }: {
         </div>
       </div> : <div className="train-context">
         <div className="train-avatar"><Radio size={18} /></div>
-        <div><strong>{report ? 'Commuter observation' : 'No nearby train information'}</strong><small>{report ? (demo ? 'Demo report · ' : 'Reported ') + ageLabel(report.at, now) : 'Check the live board for station updates'}</small></div>
+        <div><strong>{report ? 'Commuter observation' : 'Crossing status unavailable'}</strong><small>{report ? (demo ? 'Demo report · ' : 'Reported ') + ageLabel(report.at, now) : 'Check the live board for station updates'}</small></div>
       </div>}
       {status !== 'go' && <button className="text-button detour-link" onClick={onDetour}>View detour <ArrowUpRight size={16} /></button>}
     </div>
@@ -225,7 +234,7 @@ function Corridor({ gates, gateId, trains, predictions, onSelect, positions, use
         const status = predictions.get(gate.id)?.status ?? 'unknown'
         return <button key={gate.id} className={'gate-control ' + status} aria-pressed={gate.id === gateId}
           aria-label={gate.id + ' ' + gate.locality + ', ' + statusLabels[status]} onClick={() => onSelect(gate.id)}>
-          <i className="dot" /><span><strong>{gate.id}</strong><small>{gate.locality}</small></span><ChevronRight size={15} className="gate-chevron" />
+          <i className="dot" /><span><strong>{gate.id}</strong><small>{gate.locality}</small><small className="gate-status">{statusLabels[status]}</small></span><ChevronRight size={15} className="gate-chevron" />
         </button>
       })}
     </div>
@@ -247,7 +256,7 @@ function App() {
     ? live.data.positions.filter((position) => isPublicFeedFresh(position.observedAt, observationClock)) : [],
     [feedFresh, live.data, observationClock])
   const gates = snapshot?.gates ?? crossings
-  const [gateId, setGateId] = useState('LC-7')
+  const [gateId, setGateId] = useState(initialGate)
   const gate = gates.find(({ id }) => id === gateId) ?? gates[0]
   const [modal, setModal] = useState<Modal | null>(null)
   const [localReports, setLocalReports] = useState<Report[]>([])
@@ -267,7 +276,7 @@ function App() {
   }))
   const prediction = predictions.get(gate.id)!
   const stale = snapshot?.trains.some((train) => now - train.observedAt >= TRAIN_FRESH_MS)
-  const feed = demo ? 'Demo mode' : feedFresh || trains.length ? 'Live updates'
+  const feed = demo ? 'Simulation' : feedFresh ? 'Station feed live' : trains.length ? 'Corridor data live'
     : live.phase === 'loading' || (client && phase === 'loading') ? 'Connecting'
     : live.data || stale ? 'Stale data' : 'Feed offline'
 
@@ -325,7 +334,7 @@ function App() {
           <span>BeatThe<span className="brand-accent">Bogie</span></span>
         </a>
         <div className="header-actions">
-          <span className={'feed ' + (feed === 'Live updates' ? 'feed-live' : '')}><i className="dot" />{feed}</span>
+          <span className={'feed ' + (feedFresh || (!demo && trains.length) ? 'feed-live' : '')}><i className="dot" />{feed}</span>
           <button className="icon-button info-button" aria-label="About BeatTheBogie" onClick={() => setModal('about')}><CircleHelp size={20} /></button>
         </div>
       </div>
@@ -344,7 +353,22 @@ function App() {
           </button>
         </div>
       </div>
+      <section className={'mode-bar ' + (demo ? 'mode-demo' : '')} aria-label="Data mode">
+        <nav className="mode-switch" aria-label="Live or demo">
+          <a href={modeUrl(false, gate.id)} aria-current={!demo ? 'page' : undefined}><Radio size={16} /> Live</a>
+          <a href={modeUrl(true, gate.id)} aria-current={demo ? 'page' : undefined}><TrainFront size={16} /> Gate demo</a>
+        </nav>
+        <p>{demo ? 'Watch simulated trains open and close the crossings.'
+          : !trains.length ? 'Station updates and gate status come from separate sources. An unknown gate has no current prediction.'
+          : 'Gate estimates use recent corridor train data and commuter reports when available.'}</p>
+      </section>
       <div className="live-message" role="status">{notice}</div>
+      <div className="quick-crossing">
+        <label htmlFor="crossing-select"><MapPin size={15} /> Choose a crossing</label>
+        <select id="crossing-select" value={gate.id} onChange={(event) => setGateId(event.target.value)}>
+          {gates.map((crossing) => <option key={crossing.id} value={crossing.id}>{crossing.id} · {crossing.locality}</option>)}
+        </select>
+      </div>
       <div className="dashboard">
         <div className="primary">
           <CrossingCard gate={gate} prediction={prediction} now={now} demo={demo} onStep={moveGate} onDetour={() => setModal('detour')} />
@@ -369,7 +393,7 @@ function App() {
         <div><dt>Demo mode</dt><dd>Simulated trains and local reports for exploring the dashboard.</dd></div>
       </dl>
       <p>Follow the physical gate and on-site signals at every crossing.</p>
-      <a className="text-button mode-link" href={demo ? './' : '?demo=1'}>{demo ? 'Return to live updates' : 'Try the simulation'} <ArrowUpRight size={15} /></a>
+      <a className="text-button mode-link" href={modeUrl(!demo, gate.id)}>{demo ? 'Return to live updates' : 'Try the simulation'} <ArrowUpRight size={15} /></a>
     </Dialog>}
     {modal === 'detour' && <Dialog title={'Detour for ' + gate.id} onClose={() => setModal(null)}>
       <div className="detour-name"><Route size={22} /><strong>{gate.detour}</strong></div>

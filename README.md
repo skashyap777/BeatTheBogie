@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Live train updates are the default. To explore the separate simulator, open the info dialog and select **Try the simulation**, or add `?demo=1` to the URL. Demo reports stay in browser memory for the current visit.
+Open the URL printed by Vite. Live train updates are the default. To explore the separate simulator, select **Gate demo** near the top of the dashboard, or add `?demo=1` to the URL. Demo reports stay in browser memory for the current visit.
 
 ```sh
 npm test
