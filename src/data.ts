@@ -5,7 +5,7 @@ const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 export const client = url && key ? createClient(url, key) : null
 
-export type Snapshot = { gates: Gate[]; trains: Train[]; reports: Report[]; reportsAvailable: boolean }
+export type Snapshot = { gates: Gate[]; trains: Train[]; reports: Report[]; reportsAvailable: boolean; trainsAvailable: boolean }
 type Row = Record<string, unknown>
 
 function number(value: unknown, fallback: number) {
@@ -14,7 +14,8 @@ function number(value: unknown, fallback: number) {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-function readReport(row: Row): Report | null {
+function readReport(row: Row | null | undefined): Report | null {
+  if (!row) return null
   const at = Date.parse(String(row.created_at))
   if (!Number.isFinite(at) || (row.status !== 'open' && row.status !== 'closed')) return null
   return { gateId: String(row.gate_id), status: row.status, at }
@@ -30,7 +31,7 @@ export async function loadSnapshot(signal?: AbortSignal): Promise<Snapshot> {
     signal ? trainQuery.abortSignal(signal) : trainQuery,
     signal ? reportQuery.abortSignal(signal) : reportQuery,
   ])
-  if (gateResult.error || trainResult.error) throw new Error('Could not refresh corridor data')
+  if (gateResult.error && trainResult.error && reportResult.error) throw new Error('Could not refresh corridor data')
   const gateRows = new Map<string, Row>((gateResult.data ?? []).map((row) => [String(row.id), row]))
   const gates = crossings.map((gate) => {
     const row = gateRows.get(gate.id)
@@ -67,7 +68,7 @@ export async function loadSnapshot(signal?: AbortSignal): Promise<Snapshot> {
   const reports = Array.isArray(reportResult.data)
     ? (reportResult.data as Row[]).flatMap((row) => readReport(row) ?? [])
     : []
-  return { gates, trains, reports, reportsAvailable: !reportResult.error }
+  return { gates, trains, reports, reportsAvailable: !reportResult.error, trainsAvailable: !trainResult.error }
 }
 
 export async function submitReport(gateId: string, status: Report['status']): Promise<Report> {
