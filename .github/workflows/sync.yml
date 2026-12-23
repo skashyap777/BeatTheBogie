@@ -1,0 +1,30 @@
+name: Sync corridor trains
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: btb-corridor-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: vars.BTB_ENABLE_SYNC == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node backend/sync.mjs
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TRAIN_FEED_URL: ${{ vars.TRAIN_FEED_URL }}
