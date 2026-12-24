@@ -112,25 +112,32 @@ function RailScene({ gates, selected, trains }: { gates: Gate[]; selected: Gate;
   return <section className="rail-scene" aria-label="Animated railway corridor">
     <div className="scene-caption"><span><MapPin size={15} /> Guwahati, Assam</span><span>13.5 km corridor</span></div>
     <div className="scene-sun" aria-hidden="true" />
+    <div className="scene-sky" aria-hidden="true">
+      <i className="scene-cloud cloud-near" />
+      <i className="scene-cloud cloud-far" />
+    </div>
     <div className="city-blocks" aria-hidden="true">
       {streetBlocks.map(([left, width, height], index) => <span key={left} className={'city-block block-' + index % 3}
         style={{ left: left + '%', width: width + '%', height: height + '%' }} />)}
     </div>
     <div className="scene-ground" aria-hidden="true" />
     <div className="scene-world">
-      <div className="track-foundation" aria-hidden="true" />
+      <div className="track-foundation" aria-hidden="true"><i className="track-reflection" /></div>
       <div className="arcade-rail rail-up" aria-hidden="true" />
       <div className="arcade-rail rail-down" aria-hidden="true" />
       {gates.map((gate) => <div aria-hidden="true" key={gate.id} style={{ left: trackPosition(gate.km) }}
         className={'scene-pin' + (gate.id === selected.id ? ' pin-active' : '')} />)}
-      <div className="selected-flag" style={{ left: trackPosition(selected.km) }} aria-hidden="true">{selected.id}</div>
+      <div className="selected-flag" style={{ left: trackPosition(selected.km) }} aria-hidden="true">
+        <span key={selected.id}>{selected.id}</span>
+      </div>
       {trains.map((train) => {
         const east = train.direction === 1
         const label = (train.source === 'gps' ? 'GPS' : 'Estimated') + ' train position · ' + (east ? 'Eastbound' : 'Westbound')
         return <div className={'arcade-train ' + (east ? 'train-east' : 'train-west')} key={train.id}
           role="img" aria-label={label} title={label} style={{ left: trackPosition(train.km) }}>
-          <span className="train-roof" aria-hidden="true" /><span className="train-windows" aria-hidden="true" />
-          <span className="train-headlight" aria-hidden="true" />
+          <div className="train-body" aria-hidden="true">
+            <span className="train-roof" /><span className="train-windows" /><span className="train-headlight" />
+          </div>
         </div>
       })}
     </div>

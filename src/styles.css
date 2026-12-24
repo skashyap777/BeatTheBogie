@@ -69,9 +69,10 @@ main { padding-bottom: 40px; }
 .scene-pin { position: absolute; top: 50%; transform: translate(-50%, -50%); height: 8px; width: 8px; border-radius: 50%; background: #ab9cbb; border: 1px solid #f3dbe9; }
 .scene-pin.pin-active { background: #ffe170; border-color: #fff3b3; box-shadow: 0 0 0 4px #ffbd5544, 0 0 18px #ffbd6a; }
 .selected-flag { position: absolute; top: 45%; transform: translate(-50%, -94%) rotateZ(8deg); color: #24133b; background: #ffe079; border: 1px solid #fff1a8; border-radius: 4px; padding: 2px 5px; font-size: 10px; font-weight: 900; box-shadow: 0 3px #926242; z-index: 2; }
-.arcade-train { --train-roof: #91ffdc; --train-side: #369a94; --train-floor: #235363; position: absolute; z-index: 3; transform: translateX(-50%); width: clamp(38px, 10%, 64px); height: 28px; border: 1px solid #b7ffe6; border-bottom: 6px solid var(--train-floor); border-radius: 5px 10px 8px 5px; background: var(--train-side); box-shadow: 0 7px 7px #0e102aaa; transition: left .48s linear; }
+.arcade-train { --train-roof: #91ffdc; --train-side: #369a94; --train-floor: #235363; --train-edge: #b7ffe6; position: absolute; z-index: 3; transform: translateX(-50%); width: clamp(38px, 10%, 64px); height: 28px; transition: left .48s linear; }
+.train-body { position: absolute; inset: 0; border: 1px solid var(--train-edge); border-bottom: 6px solid var(--train-floor); border-radius: 5px 10px 8px 5px; background: var(--train-side); box-shadow: 0 7px 7px #0e102aaa; animation: carriage-motion .56s ease-in-out infinite alternate; }
 .train-east { top: calc(21% - 10px); }
-.train-west { top: calc(65% - 10px); --train-roof: #ffdf80; --train-side: #ec8055; --train-floor: #863b53; border-color: #fff0ab; transform: translateX(-50%) scaleX(-1); }
+.train-west { top: calc(65% - 10px); --train-roof: #ffdf80; --train-side: #ec8055; --train-floor: #863b53; --train-edge: #fff0ab; transform: translateX(-50%) scaleX(-1); }
 .train-roof { position: absolute; top: 0; left: 0; right: 2px; height: 6px; border-radius: 5px 7px 0 0; background: var(--train-roof); }
 .train-windows { position: absolute; inset: 9px 10px 5px 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, #142941 0 6px, transparent 6px 9px); }
 .train-headlight { position: absolute; bottom: 3px; right: 2px; width: 5px; height: 4px; border-radius: 2px; background: #ffefae; box-shadow: 4px 0 7px 2px #ffd378a8; }
@@ -170,6 +171,27 @@ dialog::backdrop { background: #100920c7; backdrop-filter: blur(4px); }
   .header-actions { gap: 5px; }
   .feed { padding-inline: 5px; font-size: 10px; }
 }
+.scene-sun { animation: sun-glow 6s ease-in-out infinite alternate; }
+.scene-sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.scene-cloud { display: block; position: absolute; left: -34%; width: 28%; height: 9%; border-radius: 999px 999px 8% 8%; background: linear-gradient(175deg, #fff0c5ed, #ffbcd9d9); box-shadow: -11px 9px #ffc2d92e, 17px 5px #ffd3db5c; }
+.scene-cloud::before, .scene-cloud::after { content: ''; position: absolute; bottom: 15%; border-radius: 50% 58% 0 0; background: inherit; }
+.scene-cloud::before { width: 52%; height: 136%; left: 18%; }
+.scene-cloud::after { width: 34%; height: 103%; right: 8%; }
+.cloud-near { top: 35%; animation: cloud-crossing 13s linear -5s infinite; }
+.cloud-far { top: 20%; opacity: .6; width: 18%; animation: cloud-crossing 20s linear -13s infinite; }
+.track-foundation { overflow: hidden; }
+.track-reflection { position: absolute; inset: 0; opacity: .65; background: linear-gradient(109deg, transparent 32%, #cbb3ff6e 47%, transparent 62%); background-size: 280% 100%; animation: track-light 5s linear infinite; }
+.scene-pin.pin-active::after { content: ''; position: absolute; inset: -3px; border: 1px solid #ffe293; border-radius: inherit; animation: crossing-ring 1.7s ease-out infinite; }
+.selected-flag { transition: left .3s ease-out; }
+.selected-flag > span { display: block; animation: crossing-tag .38s cubic-bezier(.23,1.3,.45,1) both; }
+
+@keyframes cloud-crossing { from { left: -34%; } to { left: 111%; } }
+@keyframes sun-glow { from { box-shadow: 0 0 26px #ffe38d8a; } to { box-shadow: 0 0 60px #ffcf77dc; } }
+@keyframes track-light { from { background-position: 150% 0; } to { background-position: -95% 0; } }
+@keyframes crossing-ring { 0% { transform: scale(.9); opacity: .9; } 85%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes crossing-tag { from { transform: translateY(7px) scale(.86); opacity: .45; } to { transform: none; opacity: 1; } }
+@keyframes carriage-motion { from { transform: translateY(0); } to { transform: translateY(-1.8px); } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .cloud-near { left: 26%; } .cloud-far { left: 69%; }
 }
