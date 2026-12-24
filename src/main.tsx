@@ -176,8 +176,8 @@ function CrossingCard({ gate, prediction, passage, now, demo, onStep, onDetour }
     <div className="crossing-bottom">
       {train ? <div className="train-context">
         <div className="train-avatar"><TrainFront size={18} /></div>
-        <div><strong>{train.number} {train.name}</strong>
-          <small>{train.direction === 1 ? 'Eastbound' : 'Westbound'} · {Math.abs(train.km - gate.km).toFixed(1)} km · {demo ? 'Simulated train' : (train.source === 'gps' ? 'GPS' : 'Station estimate') + ' · ' + ageLabel(train.observedAt, now)}</small>
+        <div><strong>{demo ? 'Simulated train' : 'Train near crossing'}</strong>
+          <small>{train.direction === 1 ? 'Eastbound' : 'Westbound'} · {Math.abs(train.km - gate.km).toFixed(1)} km{!demo && ' · ' + (train.source === 'gps' ? 'GPS' : 'Station estimate') + ' · ' + ageLabel(train.observedAt, now)}</small>
         </div>
       </div> : <div className="train-context">
         <div className="train-avatar"><Radio size={18} /></div>
@@ -197,7 +197,7 @@ function PassageDisplay({ passage, now }: { passage?: Passage; now: number }) {
     {passage ? <div className="passage-content">
       <p className="passage-kicker">Estimated train passing</p>
       <p className="passage-eta">{minutes > 0 ? '~' + minutes + ' min' : 'Due around now'}</p>
-      <p><strong>{passage.number} {passage.name}</strong> · Around {passageTime.format(passage.at)} IST</p>
+      <p>Around {passageTime.format(passage.at)} IST</p>
       <p className="passage-source">{PUBLIC_FEED_STATIONS[passage.from]} → {PUBLIC_FEED_STATIONS[passage.to]} · Station-based estimate</p>
     </div> : <div className="passage-content">
       <p className="passage-kicker">Next train passing</p>
@@ -207,7 +207,7 @@ function PassageDisplay({ passage, now }: { passage?: Passage; now: number }) {
 }
 
 function Corridor({ gates, gateId, trains, predictions, passages, onSelect, positions, userPosition }: {
-  gates: Gate[]; gateId: string; trains: Pick<Train, 'id' | 'direction' | 'km' | 'number' | 'name' | 'source'>[]; predictions: Map<string, Prediction>; passages: Map<string, Passage | undefined>; onSelect: (id: string) => void
+  gates: Gate[]; gateId: string; trains: Pick<Train, 'id' | 'direction' | 'km' | 'source'>[]; predictions: Map<string, Prediction>; passages: Map<string, Passage | undefined>; onSelect: (id: string) => void
   positions: PublicPosition[]; userPosition?: { latitude: number; longitude: number }
 }) {
   const [view, setView] = useState<'tracks' | 'map'>('tracks')
@@ -241,10 +241,15 @@ function Corridor({ gates, gateId, trains, predictions, passages, onSelect, posi
             className={'track-pin ' + predictions.get(gate.id)?.status + (gate.id === gateId ? ' selected' : '')}
             style={{ left: fraction(gate.km) }} aria-hidden="true" />)}
         </div>
-        {trains.map((train) => <div key={train.id} className={'train-marker ' + (train.direction === 1 ? 'east' : 'west') + (train.source === 'gtfs_projection' ? ' projected' : '')}
-          style={{ left: fraction(train.km) }} title={train.number + ' ' + train.name}>
-          <TrainFront size={14} aria-hidden="true" /><span>{train.number}</span>
-        </div>)}
+        {trains.map((train) => {
+          const direction = train.direction === 1 ? 'East' : 'West'
+          const source = train.source === 'simulation' ? 'Simulated' : train.source === 'gps' ? 'GPS' : 'Estimated'
+          const label = source + ' train position · ' + direction + 'bound'
+          return <div key={train.id} className={'train-marker ' + direction.toLowerCase() + (train.source === 'gtfs_projection' ? ' projected' : '')}
+            style={{ left: fraction(train.km) }} role="img" aria-label={label} title={label}>
+            <TrainFront size={14} aria-hidden="true" /><span aria-hidden="true">{direction}</span>
+          </div>
+        })}
       </div>
       {trains.some((train) => train.source === 'gtfs_projection') && <p className="track-estimate-note">Moving markers show estimated train positions.</p>}
       <div className="direction-key"><span className="east"><ArrowRight size={13} /> Eastbound</span><span className="west"><ArrowLeft size={13} /> Westbound</span></div>

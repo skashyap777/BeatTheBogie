@@ -69,8 +69,8 @@ export default function CrossingMap({ gates, gateId, positions, userPosition, on
     for (const train of positions) {
       const icon = L.divIcon({ className: 'map-train', iconSize: [15, 15] })
       L.marker([train.latitude, train.longitude], {
-        icon, title: train.number + ' ' + train.name + ' (estimated position)', zIndexOffset: 400,
-      }).addTo(layer).bindTooltip(plainText(train.number + ' ' + train.name + ' · Estimated position'))
+        icon, title: 'Estimated train position', zIndexOffset: 400,
+      }).addTo(layer).bindTooltip('Estimated train position')
     }
   }, [positions])
 
