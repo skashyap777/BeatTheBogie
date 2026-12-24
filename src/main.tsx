@@ -10,7 +10,7 @@ import {
   statusLabels, type Gate, type Prediction, type Report, type Train,
 } from './domain.ts'
 import { TrainBoard, usePublicTrains } from './live-trains.tsx'
-import { isPublicFeedFresh, type PublicPosition } from './public-feed.ts'
+import { isPublicFeedFresh, nextPassage, projectTrains, PUBLIC_FEED_STATIONS, type Passage, type PublicPosition } from './public-feed.ts'
 import './styles.css'
 
 const CrossingMap = lazy(() => import('./crossing-map.tsx'))
@@ -142,8 +142,8 @@ function Barrier() {
   </svg>
 }
 
-function CrossingCard({ gate, prediction, now, demo, onStep, onDetour }: {
-  gate: Gate; prediction: Prediction; now: number; demo: boolean; onStep: (direction: number) => void; onDetour: () => void
+function CrossingCard({ gate, prediction, passage, now, demo, onStep, onDetour }: {
+  gate: Gate; prediction: Prediction; passage?: Passage; now: number; demo: boolean; onStep: (direction: number) => void; onDetour: () => void
 }) {
   const { status, minutes, train, report, conflict } = prediction
   const statusCopy = status === 'wait' && report?.status === 'closed' ? 'Reported closed'
@@ -171,6 +171,7 @@ function CrossingCard({ gate, prediction, now, demo, onStep, onDetour }: {
       <p className="status-word">{status === 'unknown' ? 'Unknown' : status.toUpperCase()}</p>
       <p className="status-description">{subtext}</p>
     </div>
+    {!demo && <PassageDisplay passage={passage} now={now} />}
     {report && <p className="crossing-report"><Flag size={13} /> Reported {report.status} · {ageLabel(report.at, now)}</p>}
     <div className="crossing-bottom">
       {train ? <div className="train-context">
@@ -187,8 +188,26 @@ function CrossingCard({ gate, prediction, now, demo, onStep, onDetour }: {
   </section>
 }
 
-function Corridor({ gates, gateId, trains, predictions, onSelect, positions, userPosition }: {
-  gates: Gate[]; gateId: string; trains: Train[]; predictions: Map<string, Prediction>; onSelect: (id: string) => void
+const passageTime = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+
+function PassageDisplay({ passage, now }: { passage?: Passage; now: number }) {
+  const minutes = passage ? Math.ceil((passage.at - now) / 60_000) : 0
+  return <div className={'passage-display' + (passage ? ' passage-active' : '')}>
+    <div className="passage-symbol"><TrainFront size={20} /></div>
+    {passage ? <div className="passage-content">
+      <p className="passage-kicker">Estimated train passing</p>
+      <p className="passage-eta">{minutes > 0 ? '~' + minutes + ' min' : 'Due around now'}</p>
+      <p><strong>{passage.number} {passage.name}</strong> · Around {passageTime.format(passage.at)} IST</p>
+      <p className="passage-source">{PUBLIC_FEED_STATIONS[passage.from]} → {PUBLIC_FEED_STATIONS[passage.to]} · Station-based estimate</p>
+    </div> : <div className="passage-content">
+      <p className="passage-kicker">Next train passing</p>
+      <p>No estimate yet. Waiting for updates from both ends of this track segment.</p>
+    </div>}
+  </div>
+}
+
+function Corridor({ gates, gateId, trains, predictions, passages, onSelect, positions, userPosition }: {
+  gates: Gate[]; gateId: string; trains: Pick<Train, 'id' | 'direction' | 'km' | 'number' | 'name' | 'source'>[]; predictions: Map<string, Prediction>; passages: Map<string, Passage | undefined>; onSelect: (id: string) => void
   positions: PublicPosition[]; userPosition?: { latitude: number; longitude: number }
 }) {
   const [view, setView] = useState<'tracks' | 'map'>('tracks')
@@ -200,7 +219,7 @@ function Corridor({ gates, gateId, trains, predictions, onSelect, positions, use
       <div className="distance"><Route size={15} /> 13.5 km</div>
     </div>
     <div className="view-switch" role="group" aria-label="Corridor view">
-      <button aria-pressed={view === 'tracks'} onClick={() => setView('tracks')}><Route size={15} /> Tracks</button>
+      <button aria-pressed={view === 'tracks'} onClick={() => setView('tracks')}><Route size={15} /> 3D tracks</button>
       <button aria-pressed={view === 'map'} onClick={() => setView('map')}><MapIcon size={15} /> Street map</button>
     </div>
     {view === 'map' ? <div className="map-view">
@@ -212,6 +231,7 @@ function Corridor({ gates, gateId, trains, predictions, onSelect, positions, use
       </a>
     </div> : <div className="corridor-diagram">
       <div className="diagram-inner">
+        <div className="rail-bed" aria-hidden="true" />
         {stationMarks.map(({ km, code, name }) => <div className={'station station-' + code} style={{ left: fraction(km) }} key={code}>
           <strong>{code} <span>{km.toFixed(1)} km</span></strong><small>{name}</small><span className="station-guide" />
         </div>)}
@@ -221,20 +241,22 @@ function Corridor({ gates, gateId, trains, predictions, onSelect, positions, use
             className={'track-pin ' + predictions.get(gate.id)?.status + (gate.id === gateId ? ' selected' : '')}
             style={{ left: fraction(gate.km) }} aria-hidden="true" />)}
         </div>
-        {trains.map((train) => <div key={train.id} className={'train-marker ' + (train.direction === 1 ? 'east' : 'west')}
+        {trains.map((train) => <div key={train.id} className={'train-marker ' + (train.direction === 1 ? 'east' : 'west') + (train.source === 'gtfs_projection' ? ' projected' : '')}
           style={{ left: fraction(train.km) }} title={train.number + ' ' + train.name}>
           <TrainFront size={14} aria-hidden="true" /><span>{train.number}</span>
         </div>)}
       </div>
+      {trains.some((train) => train.source === 'gtfs_projection') && <p className="track-estimate-note">Moving markers show estimated train positions.</p>}
       <div className="direction-key"><span className="east"><ArrowRight size={13} /> Eastbound</span><span className="west"><ArrowLeft size={13} /> Westbound</span></div>
     </div>}
     <div className="gate-list-title"><h3>Crossings</h3><span>{gates.length} gates</span></div>
     <div className="gate-list" aria-label="Choose a crossing">
       {gates.map((gate) => {
         const status = predictions.get(gate.id)?.status ?? 'unknown'
+        const passage = passages.get(gate.id)
         return <button key={gate.id} className={'gate-control ' + status} aria-pressed={gate.id === gateId}
           aria-label={gate.id + ' ' + gate.locality + ', ' + statusLabels[status]} onClick={() => onSelect(gate.id)}>
-          <i className="dot" /><span><strong>{gate.id}</strong><small>{gate.locality}</small><small className="gate-status">{statusLabels[status]}</small></span><ChevronRight size={15} className="gate-chevron" />
+          <i className="dot" /><span><strong>{gate.id}</strong><small>{gate.locality}</small><small className="gate-status">{statusLabels[status]}</small>{passage && <small className="gate-passage">Train ~{passageTime.format(passage.at)}</small>}</span><ChevronRight size={15} className="gate-chevron" />
         </button>
       })}
     </div>
@@ -268,6 +290,13 @@ function App() {
   const [userPosition, setUserPosition] = useState<{ latitude: number; longitude: number }>()
 
   const trains = demo ? simulateTrains(now - initialTime) : freshTrains(snapshot?.trains ?? [], now)
+  const segments = !demo && feedFresh ? live.data?.segments ?? [] : []
+  const passages = new Map(gates.map((crossing) => [crossing.id, nextPassage(segments, crossing.km, now)]))
+  const projections = projectTrains(segments, now)
+  const observedServices = new Set(trains.map(({ number }) => number))
+  const viewTrains = [...trains, ...projections.filter(({ number }) => !observedServices.has(number)).map((train) => ({
+    ...train, direction: train.direction === 1 ? 1 as const : -1 as const,
+  }))]
   const predictions = new Map(gates.map((crossing) => {
     const report = [...(snapshot?.reports ?? []), ...localReports]
       .filter(({ gateId: id }) => id === crossing.id)
@@ -359,7 +388,7 @@ function App() {
           <a href={modeUrl(true, gate.id)} aria-current={demo ? 'page' : undefined}><TrainFront size={16} /> Gate demo</a>
         </nav>
         <p>{demo ? 'Watch simulated trains open and close the crossings.'
-          : !trains.length ? 'Station updates and gate status come from separate sources. An unknown gate has no current prediction.'
+          : !trains.length ? 'Train passing times are estimated from station updates. Gate status has its own source.'
           : 'Gate estimates use recent corridor train data and commuter reports when available.'}</p>
       </section>
       <div className="live-message" role="status">{notice}</div>
@@ -371,14 +400,14 @@ function App() {
       </div>
       <div className="dashboard">
         <div className="primary">
-          <CrossingCard gate={gate} prediction={prediction} now={now} demo={demo} onStep={moveGate} onDetour={() => setModal('detour')} />
+          <CrossingCard gate={gate} prediction={prediction} passage={passages.get(gate.id)} now={now} demo={demo} onStep={moveGate} onDetour={() => setModal('detour')} />
           <div className="panel report-card">
             <span className="report-icon"><Flag size={18} /></span>
             <div><h2>At the crossing?</h2><p>{demo || snapshot?.reportsAvailable ? 'Share what you see at ' + gate.id + '.' : 'Community reporting is currently unavailable.'}</p></div>
             <button className="solid-button" onClick={openReport} disabled={!demo && !snapshot?.reportsAvailable}>Report status</button>
           </div>
         </div>
-        <Corridor gates={gates} gateId={gate.id} trains={trains} predictions={predictions} onSelect={setGateId} positions={positions} userPosition={userPosition} />
+        <Corridor gates={gates} gateId={gate.id} trains={viewTrains} predictions={predictions} passages={passages} onSelect={setGateId} positions={positions} userPosition={userPosition} />
       </div>
       <div className="dashboard-note"><CircleHelp size={16} /> Predictions are estimates. Follow the gate and on-site signals.</div>
       {!demo && <TrainBoard feed={live.data} phase={live.phase} now={now} />}

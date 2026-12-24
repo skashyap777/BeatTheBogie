@@ -280,3 +280,59 @@ dialog::backdrop { background: #070a13bf; backdrop-filter: blur(5px); }
   .stepper .icon-button { width: 37px; }
   .feed { font-size: 9px; }
 }
+
+/* A raised track bed and luminous signals give the schematic depth without a WebGL dependency. */
+.corridor-diagram {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-top: 19px;
+  background: radial-gradient(ellipse at 58% 86%, #292148 0%, transparent 72%), linear-gradient(150deg, #151d31, #0a0e18 68%);
+  border-color: #3b3b5a;
+  box-shadow: inset 0 1px 0 #a991e32b, inset 0 -16px 34px #04071388, 0 10px 24px #05071344;
+}
+.diagram-inner { height: 149px; }
+.rail-bed {
+  position: absolute;
+  pointer-events: none;
+  inset: 39px -10px 17px;
+  border-radius: 8px;
+  transform: perspective(270px) rotateX(29deg);
+  background: repeating-linear-gradient(90deg, transparent 0 18px, #9996bc15 19px 20px), linear-gradient(180deg, #3d3651, #251f37 48%, #17172a);
+  border: 1px solid #665881;
+  border-bottom: 5px solid #191226;
+  box-shadow: 0 8px 5px #050814aa, 0 18px 26px #0008, inset 0 1px #a393ad55;
+}
+.rail { height: 12px; border-block: 2px solid #8d89a9; background: repeating-linear-gradient(90deg, #797088 0 2px, #2b2744 2px 10px); box-shadow: 0 3px 0 #0d0d1e, 0 6px 7px #080714a6, inset 0 1px #c4b8e84a; }
+.rail-east { top: 59px; }
+.rail-west { top: 105px; }
+.track-pin { top: 89px; box-shadow: 0 0 10px var(--state), 0 4px 3px #050711; }
+.track-pin.selected { background: #e5d5ff; outline-color: #a581ff; box-shadow: 0 0 16px #8254ff, 0 5px 5px #050711; }
+.station strong { text-shadow: 0 1px 4px #090916; }
+.station-guide { height: 99px; }
+.train-marker {
+  min-height: 23px;
+  padding: 3px 6px;
+  border-radius: 7px 7px 4px 4px;
+  background: linear-gradient(165deg, #323550, #141a2d 48%, #0c1220);
+  border-bottom-width: 3px;
+  transition: left .48s linear;
+}
+.train-marker.east { top: 48px; box-shadow: 0 0 12px #58ddf36a, 0 5px 4px #070817; }
+.train-marker.west { top: 94px; box-shadow: 0 0 12px #64ecc35a, 0 5px 4px #070817; }
+.train-marker.projected { border-top-style: dotted; }
+.track-estimate-note { text-align: center; font-size: 11px; color: #b8b2cc; margin: 0 0 8px; }
+.crossing-card { box-shadow: inset 0 1px #ffffff10, 0 12px 32px #04061152; }
+.passage-display { display: flex; align-items: flex-start; gap: 10px; border: 1px solid #37405c; border-radius: 13px; background: linear-gradient(145deg, #1b263d, #151b2e 68%); padding: 12px; margin: 0 0 13px; }
+.passage-active { border-color: #466f83; box-shadow: inset 0 1px #8edfff30, 0 7px 22px #040c18a2; }
+.passage-symbol { flex: 0 0 36px; height: 36px; display: grid; place-items: center; color: #a1e9ff; border: 1px solid #46778d; border-radius: 10px; background: linear-gradient(155deg, #2b4968, #1c2b44); box-shadow: 0 2px 0 #0d2035; }
+.passage-content { min-width: 0; }
+.passage-content p { color: #cdd7e9; font-size: 12px; line-height: 1.45; }
+.passage-content .passage-kicker { color: #a7e9ff; font-size: 12px; font-weight: 700; }
+.passage-content .passage-eta { color: #d9f7ff; font: 700 clamp(22px, 3.2vw, 34px)/1.2 var(--heading); letter-spacing: -.03em; margin: 1px 0 3px; }
+.passage-content .passage-source { color: #b0bbd1; font-size: 11px; margin-top: 3px; }
+.gate-control .gate-passage { color: #9de5fa; font-weight: 600; }
+@media (max-width: 360px) {
+  .train-marker { padding-inline: 3px; }
+  .passage-display { padding: 9px; gap: 7px; }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import bindings from 'gtfs-realtime-bindings'
-import { decodePublicFeed, isPublicFeedFresh, isUpcoming } from '../src/public-feed.ts'
+import { decodePublicFeed, isPublicFeedFresh, isUpcoming, nextPassage, projectTrains, type TrainSegment } from '../src/public-feed.ts'
 
 const gtfs = bindings.transit_realtime
 const now = new Date('2026-12-23T12:00:00Z').getTime()
@@ -32,6 +32,8 @@ test('maps a real GTFS message to Guwahati positions and a station board', () =>
   assert.deepEqual(feed.updates.map(({ station, kind, delay }) => [station, kind, delay]), [
     ['GHY', 'Arrival', 2], ['KYQ', 'Departure', undefined],
   ])
+  assert.equal(feed.segments.length, 1)
+  assert.equal(nextPassage(feed.segments, 3.55, now)?.at, now + 240_000)
   assert.equal(isUpcoming(feed.updates[0], now), true)
   assert.equal(isUpcoming(feed.updates[0], now + 5 * 60_000), false)
 })
@@ -42,4 +44,19 @@ test('rejects timestamp-free feeds and treats old snapshots as stale', () => {
   assert.equal(isPublicFeedFresh(now - 600_000, now), false)
   assert.equal(isPublicFeedFresh(now + 61_000, now), false)
   assert.equal(isPublicFeedFresh(now - 90_000, now), true)
+})
+
+test('projects a moving train only during its fresh station segment', () => {
+  const segment: TrainSegment = {
+    id: 'local', number: '15946', name: 'Local express', from: 'GHY', to: 'KYQ',
+    start: now, end: now + 8 * 60_000, observedAt: now,
+  }
+  assert.equal(nextPassage([segment], 3.55, now)?.at, now + 4 * 60_000)
+  assert.equal(nextPassage([segment], 10, now), undefined)
+  assert.equal(projectTrains([segment], now - 1).length, 0)
+  const [position] = projectTrains([segment], now + 4 * 60_000)
+  assert.equal(position.direction, -1)
+  assert.equal(position.km, 3.55)
+  assert.equal(projectTrains([segment], segment.end).length, 0)
+  assert.equal(nextPassage([{ ...segment, observedAt: now - 600_000 }], 3.55, now), undefined)
 })
