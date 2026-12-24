@@ -1,6 +1,6 @@
 # BeatTheBogie
 
-A standalone React and TypeScript dashboard for eight railway crossings on Guwahati’s Kamakhya–Narangi corridor. The public train board and street map work without API keys. Supabase is optional for storing shared gate reports and consuming a separate crossing prediction feed.
+A standalone React and TypeScript dashboard for eight railway crossings on Guwahati’s Kamakhya–Narangi corridor. The public train board and detour links work without API keys. Supabase is optional for storing shared gate reports and consuming a separate crossing prediction feed.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Live train updates are the default. The source panel displays the feed publisher and exact publication time in India time, and lets you retry a failed request. To explore the separate simulator, select **Gate demo** near the top of the dashboard, or add `?demo=1` to the URL. Demo reports stay in browser memory for the current visit.
+Open the URL printed by Vite. Choose a crossing to see the track, current gate information, and the next available train passing estimate. Feed details show the source and publication time. Open Station arrivals for the full train board.
 
 ```sh
 npm test
@@ -23,9 +23,9 @@ Deploy the generated `dist/` directory to a static host. Supply optional Vite en
 
 ## Public railway and map data
 
-The train board reads the [Bengawalk public Indian Railways GTFS-Realtime feed](https://blog.crola.dev/blog/tech/fossunited-updates/3) every three minutes while the tab is visible. The local Vite server proxies the default feed through the app origin. Static builds fetch it from the browser. It shows upcoming updates for Kamakhya, Guwahati Junction, and Narangi. Nearby map markers are estimated positions from that feed. When a fresh trip update provides times for two corridor stations, the dashboard estimates passing times between them and animates the projected position while the train is expected to be on that segment. The model uses the departure and arrival times when present, assumes even progress between stations, and suppresses estimates when updates expire. These estimates are separate from physical gate status and closure predictions. Feed and individual record timestamps control whether updates are shown. No current train data or commuter reports can confirm a crossing is clear.
+The train board reads the [Bengawalk public Indian Railways GTFS-Realtime feed](https://blog.crola.dev/blog/tech/fossunited-updates/3) every three minutes while the tab is visible. The local Vite server proxies the default feed through the app origin. Static builds fetch it from the browser. It shows upcoming updates for Kamakhya, Guwahati Junction, and Narangi. When a fresh trip update provides times for two corridor stations, the dashboard estimates passing times between them and animates the projected position while the train is expected to be on that segment. The model uses the departure and arrival times when present, assumes even progress between stations, and suppresses estimates when updates expire. These estimates are separate from physical gate status and closure predictions. Feed and individual record timestamps control whether updates are shown. No current train data or commuter reports can confirm a crossing is clear.
 
-The map uses [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) on demand, with attribution, and [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started) for crossing and detour searches. No paid map subscription or map API key is needed. The app-provided gate coordinates and detour estimates are approximate. The map does not generate or verify a route that avoids a crossing.
+Detour links use [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started) without an API key. Gate coordinates and detour times are approximate.
 
 To use a replacement browser-accessible GTFS-Realtime feed with compatible station and train IDs, set `VITE_GTFS_FEED_URL`. For higher traffic, serve a cached, corridor-filtered GTFS-Realtime feed to reduce load on the public provider.
 
@@ -57,8 +57,7 @@ The worker retains provider observation timestamps when supplied. An unchanged u
 
 - `src/domain.ts` holds crossing fixtures, interpolation, predictions, and nearest-crossing selection.
 - `src/data.ts` integrates Supabase reads and the reporting RPC.
-- `src/public-feed.ts` decodes the public train feed and filters corridor stations and map positions.
-- `src/crossing-map.tsx` renders the optional OpenStreetMap view.
+- `src/public-feed.ts` decodes station updates and estimates train passages on the corridor.
 - `src/main.tsx` renders the dashboard and its interactions.
 - `backend/sync.mjs` is the optional server-side train job.
-- `test/prediction.test.ts` covers the prediction logic and demo data.
+- `test/prediction.test.ts` covers gate prediction logic.

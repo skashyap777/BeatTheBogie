@@ -49,18 +49,6 @@ export const crossings = [
   crossing('LC-1', 'Narangi / Birkuchi Gate', 12.6, 26.1795, 91.816, 'Six Mile / VIP Road Bypass', 11, 2.6),
 ]
 
-const demoFleet: Train[] = [
-  { id: '12424', number: '12424', name: 'DBRT Rajdhani', direction: 1, km: 1.8, speed: 36, length: 540, source: 'simulation', observedAt: 0 },
-  { id: '12423', number: '12423', name: 'DBRT Rajdhani', direction: -1, km: 10.4, speed: 42, length: 540, source: 'simulation', observedAt: 0 },
-]
-
-export function simulateTrains(elapsedMs: number) {
-  return demoFleet.map((train) => {
-    const km = train.km + train.direction * train.speed * elapsedMs * 2.5 / 3_600_000
-    return { ...train, km: ((km % CORRIDOR_KM) + CORRIDOR_KM) % CORRIDOR_KM }
-  })
-}
-
 export function freshTrains(trains: Train[], now: number) {
   return trains.flatMap((train) => {
     const age = now - train.observedAt

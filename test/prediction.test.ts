@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { crossings, freshTrains, nearestGate, predict, simulateTrains, TRAIN_FRESH_MS, type Train } from '../src/domain.ts'
+import { crossings, freshTrains, nearestGate, predict, TRAIN_FRESH_MS, type Train } from '../src/domain.ts'
 
 const now = Date.parse('2026-12-23T12:00:00Z')
 const gate = { ...crossings[4], km: 5 }
@@ -58,13 +58,6 @@ test('marks conflicting reports and ignores expired reports', () => {
   assert.equal(predict(gate, [], now, report).status, 'go')
   assert.equal(predict(gate, [], now, { ...report, at: now - 600_000 }).status, 'unknown')
   assert.equal(predict(gate, [train(1)], now, { ...report, status: 'closed' }).conflict, true)
-})
-
-test('demo has both directions and all three actionable statuses', () => {
-  const trains = simulateTrains(0)
-  assert.deepEqual(trains.map(({ direction }) => direction), [1, -1])
-  assert.deepEqual(new Set(crossings.map((crossing) => predict(crossing, trains, now).status)), new Set(['go', 'wait', 'hurry']))
-  assert.ok(simulateTrains(86_400_000).every(({ km }) => km >= 0 && km < 13.5))
 })
 
 test('selects the closest crossing using geographic coordinates', () => {

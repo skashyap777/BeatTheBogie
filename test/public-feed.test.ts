@@ -9,13 +9,11 @@ const seconds = now / 1000
 const trip = { routeId: '15946' }
 const vehicle = { id: '15946:20261223', label: '15946 DBRG LTT EXP' }
 
-test('maps a real GTFS message to Guwahati positions and a station board', () => {
+test('maps a GTFS message to Guwahati station updates and passing segments', () => {
   const packet = gtfs.FeedMessage.encode({
     header: { gtfsRealtimeVersion: '2.0', timestamp: seconds },
     entity: [
       { id: 'vehicle', vehicle: { trip, vehicle, timestamp: seconds - 60, position: { latitude: 26.18, longitude: 91.75 } } },
-      { id: 'outside', vehicle: { trip, vehicle: { id: 'outside' }, timestamp: seconds, position: { latitude: 27, longitude: 92 } } },
-      { id: 'stale', vehicle: { trip, vehicle: { id: 'stale' }, timestamp: seconds - 601, position: { latitude: 26.18, longitude: 91.75 } } },
       { id: 'updates', tripUpdate: { trip, vehicle, timestamp: seconds - 10, stopTimeUpdate: [
         { stopId: 'GHY', stopSequence: 2, arrival: { time: seconds + 180, delay: 120 } },
         { stopId: 'KYQ', stopSequence: 3, departure: { time: seconds + 300 } },
@@ -27,8 +25,7 @@ test('maps a real GTFS message to Guwahati positions and a station board', () =>
 
   const feed = decodePublicFeed(packet, now)
   assert.equal(feed.updatedAt, now)
-  assert.equal(feed.positions.length, 1)
-  assert.equal(feed.positions[0].name, 'DBRG LTT EXP')
+  assert.equal(feed.updates[0].name, 'DBRG LTT EXP')
   assert.deepEqual(feed.updates.map(({ station, kind, delay }) => [station, kind, delay]), [
     ['GHY', 'Arrival', 2], ['KYQ', 'Departure', undefined],
   ])

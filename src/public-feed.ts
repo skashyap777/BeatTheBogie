@@ -10,14 +10,6 @@ export const PUBLIC_FEED_STATIONS = {
 } as const
 
 export type Station = keyof typeof PUBLIC_FEED_STATIONS
-export type PublicPosition = {
-  id: string
-  number: string
-  name: string
-  latitude: number
-  longitude: number
-  observedAt: number
-}
 export type StationUpdate = {
   id: string
   number: string
@@ -34,7 +26,7 @@ export type TrainSegment = {
   from: Station; to: Station; start: number; end: number
 }
 export type Passage = TrainSegment & { at: number }
-export type PublicFeed = { updatedAt: number; positions: PublicPosition[]; updates: StationUpdate[]; segments: TrainSegment[] }
+export type PublicFeed = { updatedAt: number; updates: StationUpdate[]; segments: TrainSegment[] }
 
 export function nextPassage(segments: TrainSegment[], km: number, now: number): Passage | undefined {
   return segments.flatMap((segment) => {
@@ -78,7 +70,6 @@ export function decodePublicFeed(bytes: Uint8Array, now: number): PublicFeed {
   const { header, entity } = gtfs.FeedMessage.decode(bytes)
   const updatedAt = millis(header.timestamp)
   if (!Number.isFinite(updatedAt) || updatedAt <= 0) throw new Error('Train feed has no valid update time')
-  const positions: PublicPosition[] = []
   const updates: StationUpdate[] = []
   const segments: TrainSegment[] = []
   const labels = new Map<string, string>()
@@ -88,17 +79,6 @@ export function decodePublicFeed(bytes: Uint8Array, now: number): PublicFeed {
     const id = vehicle.vehicle?.id
     const label = vehicle.vehicle?.label
     if (id && label) labels.set(id, label)
-    const number = vehicle.trip?.routeId
-    const p = vehicle.position
-    const observedAt = millis(vehicle.timestamp)
-    if (!id || !number || !p || !isPublicFeedFresh(observedAt, now)) continue
-    // The publisher estimates positions across the network. Restrict the map to the
-    // Guwahati area without treating this bounding box as a railway track match.
-    if (p.latitude < 26.135 || p.latitude > 26.221 || p.longitude < 91.688 || p.longitude > 91.836) continue
-    positions.push({
-      id, number, name: displayName(number, label),
-      latitude: p.latitude, longitude: p.longitude, observedAt,
-    })
   }
 
   for (const { id, isDeleted, tripUpdate } of entity) {
@@ -136,7 +116,6 @@ export function decodePublicFeed(bytes: Uint8Array, now: number): PublicFeed {
 
   return {
     updatedAt,
-    positions,
     segments,
     updates: updates.sort((left, right) => left.at - right.at),
   }
