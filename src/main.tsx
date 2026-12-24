@@ -9,7 +9,7 @@ import {
   ageLabel, CORRIDOR_KM, TRAIN_FRESH_MS, crossings, freshTrains, nearestGate, predict, simulateTrains,
   statusLabels, type Gate, type Prediction, type Report, type Train,
 } from './domain.ts'
-import { TrainBoard, usePublicTrains } from './live-trains.tsx'
+import { FeedStatus, TrainBoard, usePublicTrains } from './live-trains.tsx'
 import { isPublicFeedFresh, nextPassage, projectTrains, PUBLIC_FEED_STATIONS, type Passage, type PublicPosition } from './public-feed.ts'
 import './styles.css'
 
@@ -391,6 +391,7 @@ function App() {
           : !trains.length ? 'Train passing times are estimated from station updates. Gate status has its own source.'
           : 'Gate estimates use recent corridor train data and commuter reports when available.'}</p>
       </section>
+      {!demo && <FeedStatus live={live} now={now} />}
       <div className="live-message" role="status">{notice}</div>
       <div className="quick-crossing">
         <label htmlFor="crossing-select"><MapPin size={15} /> Choose a crossing</label>

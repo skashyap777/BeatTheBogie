@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Live train updates are the default. To explore the separate simulator, select **Gate demo** near the top of the dashboard, or add `?demo=1` to the URL. Demo reports stay in browser memory for the current visit.
+Open the URL printed by Vite. Live train updates are the default. The source panel displays the feed publisher and exact publication time in India time, and lets you retry a failed request. To explore the separate simulator, select **Gate demo** near the top of the dashboard, or add `?demo=1` to the URL. Demo reports stay in browser memory for the current visit.
 
 ```sh
 npm test
@@ -23,7 +23,7 @@ Deploy the generated `dist/` directory to a static host. Supply optional Vite en
 
 ## Public railway and map data
 
-The train board reads the [Bengawalk public Indian Railways GTFS-Realtime feed](https://blog.crola.dev/blog/tech/fossunited-updates/3) directly from the browser every three minutes while the tab is visible. It shows upcoming updates for Kamakhya, Guwahati Junction, and Narangi. Nearby map markers are estimated positions from that feed. When a fresh trip update provides times for two corridor stations, the dashboard estimates passing times between them and animates the projected position while the train is expected to be on that segment. The model uses the departure and arrival times when present, assumes even progress between stations, and suppresses estimates when updates expire. These estimates are separate from physical gate status and closure predictions. Feed and individual record timestamps control whether updates are shown. No current train data or commuter reports can confirm a crossing is clear.
+The train board reads the [Bengawalk public Indian Railways GTFS-Realtime feed](https://blog.crola.dev/blog/tech/fossunited-updates/3) every three minutes while the tab is visible. The local Vite server proxies the default feed through the app origin. Static builds fetch it from the browser. It shows upcoming updates for Kamakhya, Guwahati Junction, and Narangi. Nearby map markers are estimated positions from that feed. When a fresh trip update provides times for two corridor stations, the dashboard estimates passing times between them and animates the projected position while the train is expected to be on that segment. The model uses the departure and arrival times when present, assumes even progress between stations, and suppresses estimates when updates expire. These estimates are separate from physical gate status and closure predictions. Feed and individual record timestamps control whether updates are shown. No current train data or commuter reports can confirm a crossing is clear.
 
 The map uses [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) on demand, with attribution, and [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started) for crossing and detour searches. No paid map subscription or map API key is needed. The app-provided gate coordinates and detour estimates are approximate. The map does not generate or verify a route that avoids a crossing.
 

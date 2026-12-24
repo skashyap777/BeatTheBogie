@@ -1,27 +1,34 @@
-import { useEffect, useState } from 'react'
-import { ArrowUpRight, Radio, TrainFront } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, Radio, RefreshCw, TrainFront } from 'lucide-react'
 import { ageLabel } from './domain.ts'
 import {
-  DEFAULT_FEED_URL, fetchPublicFeed, isPublicFeedFresh, isUpcoming,
+  fetchPublicFeed, isPublicFeedFresh, isUpcoming,
   PUBLIC_FEED_STATIONS, type PublicFeed,
 } from './public-feed.ts'
 
+import { DEFAULT_FEED_URL, LOCAL_FEED_PATH } from './feed-source.ts'
+
 const REFRESH_MS = 3 * 60_000
-const feedUrl = import.meta.env.VITE_GTFS_FEED_URL?.trim() || DEFAULT_FEED_URL
+const customFeed = import.meta.env.VITE_GTFS_FEED_URL?.trim()
+const feedUrl = customFeed || (import.meta.env.DEV ? LOCAL_FEED_PATH : DEFAULT_FEED_URL)
+const provider = customFeed ? 'Configured GTFS-Realtime feed' : 'Bengawalk GTFS-Realtime'
 export const trainDataSource = 'https://blog.crola.dev/blog/tech/fossunited-updates/3'
 
 export function usePublicTrains(enabled: boolean) {
   const [data, setData] = useState<PublicFeed>()
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [refreshing, setRefreshing] = useState(false)
+  const retry = useRef<() => void>(() => {})
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
     let attempted = -Infinity
-    let refreshing = false
+    let pending = false
 
-    async function refresh() {
-      if (refreshing || controller.signal.aborted || document.hidden || Date.now() - attempted < REFRESH_MS) return
-      refreshing = true
+    async function refresh(manual = false) {
+      if (pending || controller.signal.aborted || document.hidden || Date.now() - attempted < (manual ? 5_000 : REFRESH_MS)) return
+      pending = true
+      setRefreshing(true)
       attempted = Date.now()
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)])
@@ -33,27 +40,48 @@ export function usePublicTrains(enabled: boolean) {
       } catch {
         if (!controller.signal.aborted) setPhase('error')
       } finally {
-        refreshing = false
+        pending = false
+        if (!controller.signal.aborted) setRefreshing(false)
       }
     }
 
-    void refresh()
-    const interval = window.setInterval(refresh, REFRESH_MS)
-    document.addEventListener('visibilitychange', refresh)
-    window.addEventListener('online', refresh)
+    const autoRefresh = () => { void refresh() }
+    retry.current = () => { void refresh(true) }
+    autoRefresh()
+    const interval = window.setInterval(autoRefresh, REFRESH_MS)
+    document.addEventListener('visibilitychange', autoRefresh)
+    window.addEventListener('online', autoRefresh)
     return () => {
       controller.abort()
       window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', refresh)
-      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', autoRefresh)
+      window.removeEventListener('online', autoRefresh)
+      retry.current = () => {}
     }
   }, [enabled])
-  return { data, phase }
+  return { data, phase, refreshing, refresh: () => retry.current() }
 }
 
 const indiaTime = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit',
 })
+
+const sourceTime = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'medium',
+})
+
+export function FeedStatus({ live, now }: { live: ReturnType<typeof usePublicTrains>; now: number }) {
+  const { data, phase, refreshing, refresh } = live
+  const fresh = data && isPublicFeedFresh(data.updatedAt, now)
+  const detail = data ? (fresh ? 'Published ' : 'Last received ') + sourceTime.format(data.updatedAt) + ' IST'
+    : refreshing || phase === 'loading' ? 'Checking railway feed…' : 'Railway feed unavailable. Train estimates are paused.'
+  return <div className="feed-provenance">
+    <div><strong>{provider}</strong><small>{detail}</small></div>
+    <button className="secondary-button" onClick={refresh} disabled={refreshing}>
+      <RefreshCw size={15} /> {refreshing ? 'Checking…' : 'Refresh feed'}
+    </button>
+  </div>
+}
 
 export function TrainBoard({ feed, phase, now }: {
   feed?: PublicFeed

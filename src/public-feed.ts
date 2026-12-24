@@ -3,7 +3,6 @@ import { TRAIN_FRESH_MS } from './domain.ts'
 
 const gtfs = bindings.transit_realtime
 
-export const DEFAULT_FEED_URL = 'https://gtfs-ir.transit.bengawalk.com/rt/feed/rt.pb'
 export const PUBLIC_FEED_STATIONS = {
   KYQ: 'Kamakhya',
   GHY: 'Guwahati Junction',

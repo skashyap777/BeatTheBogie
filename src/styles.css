@@ -336,3 +336,8 @@ dialog::backdrop { background: #070a13bf; backdrop-filter: blur(5px); }
   .train-marker { padding-inline: 3px; }
   .passage-display { padding: 9px; gap: 7px; }
 }
+
+.feed-provenance { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; margin: 0 0 14px; padding: 10px 12px; background: #141d2a; border: 1px solid #304158; border-radius: 12px; }
+.feed-provenance strong, .feed-provenance small { display: block; font-size: 12px; line-height: 1.45; }
+.feed-provenance small { color: #b4c2da; }
+.feed-provenance button { min-height: 40px; }
